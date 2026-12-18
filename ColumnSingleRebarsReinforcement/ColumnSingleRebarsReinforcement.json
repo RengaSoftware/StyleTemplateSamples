@@ -47,6 +47,12 @@
           "entityTypeId": "608edb78-96f3-40a6-a0ec-71000105581b"
         },
         {
+          "name": "Mark",
+          "text": "Rebar mark",
+          "type": "String",
+          "default": "C1"
+        },
+        {
           "name": "FreeEnd",
           "text": "Free end",
           "type": "Length",
@@ -59,14 +65,6 @@
           "text": "Enable top overhang",
           "type": "Boolean",
           "default": false
-        },
-        {
-          "name": "TopOverhang",
-          "text": "Top overhang length",
-          "type": "Length",
-          "default": 300,
-          "min": 0,
-          "max": 2000
         }
       ]
     },
@@ -79,6 +77,12 @@
           "text": "Rebar style",
           "type": "Id",
           "entityTypeId": "608edb78-96f3-40a6-a0ec-71000105581b"
+        },
+        {
+          "name": "Mark",
+          "text": "Rebar mark",
+          "type": "String",
+          "default": "C2"
         },
         {
           "name": "Step",
@@ -95,6 +99,22 @@
           "default": 25,
           "min": 0,
           "max": 100
+        }
+      ]
+    }
+  ],
+  "objectParameters": [
+    {
+      "name": "Overhangs",
+      "text": "Overhangs",
+      "params": [
+        {
+          "name": "TopOverhang",
+          "text": "Top overhang length",
+          "type": "Length",
+          "default": 300,
+          "min": 0,
+          "max": 2000
         }
       ]
     }
