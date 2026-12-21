@@ -4,7 +4,6 @@ function SetStyleParameterStates(parameters)
 
     local hasTopOverhang = values.LongitudinalRebars.TopOverhangEnabled
 
-    parameters:GetParameter("LongitudinalRebars", "TopOverhang"):SetVisible(hasTopOverhang)
     parameters:GetParameter("General", "TopClearCover"):SetVisible(not hasTopOverhang)
 end
 
@@ -36,7 +35,7 @@ function getCornerPositions(halfWidth, halfDepth, offset)
 end
 
 -- The function creates longitudinal rebars at the four corners of the column section.
-function createLongitudinalRebars(container, rebarStyleId,
+function createLongitudinalRebars(container, rebarStyleId, mark,
                                   halfWidth, halfDepth,
                                   offset,
                                   bottomZ, topZ)
@@ -44,13 +43,13 @@ function createLongitudinalRebars(container, rebarStyleId,
 
     local corners = getCornerPositions(halfWidth, halfDepth, offset)
     for _, corner in ipairs(corners) do
-        container:AddRebar(rebarStyleId, curve:Clone():Shift(corner.x, corner.y, 0))
+        container:AddRebar(rebarStyleId, curve:Clone():Shift(corner.x, corner.y, 0), nil, mark)
     end
 end
 
 -- The function creates transverse rebars along the X and Y axes,
 -- laid out along the column height as rebar sets with the specified step.
-function createTransverseRebars(container, rebarStyleId,
+function createTransverseRebars(container, rebarStyleId, mark,
                                 halfWidth, halfDepth,
                                 sideCover,
                                 transverseHalfWidth, transverseHalfDepth,
@@ -67,8 +66,8 @@ function createTransverseRebars(container, rebarStyleId,
         if countX > 0 then
             local curveX1 = CreateLineSegment3D(Point3D(xStart, -transverseHalfDepth, firstZAlongX), Point3D(xEnd, -transverseHalfDepth, firstZAlongX))
             local curveX2 = CreateLineSegment3D(Point3D(xStart,  transverseHalfDepth, firstZAlongX), Point3D(xEnd,  transverseHalfDepth, firstZAlongX))
-            container:AddRebarSet(rebarStyleId, curveX1, Vector3D(0, 0, 1), step, countX)
-            container:AddRebarSet(rebarStyleId, curveX2, Vector3D(0, 0, 1), step, countX)
+            container:AddRebarSet(rebarStyleId, curveX1, Vector3D(0, 0, 1), step, countX, nil, mark)
+            container:AddRebarSet(rebarStyleId, curveX2, Vector3D(0, 0, 1), step, countX, nil, mark)
         end
     end
 
@@ -78,14 +77,14 @@ function createTransverseRebars(container, rebarStyleId,
         if countY > 0 then
             local curveY1 = CreateLineSegment3D(Point3D(-transverseHalfWidth, yStart, firstZAlongY), Point3D(-transverseHalfWidth, yEnd, firstZAlongY))
             local curveY2 = CreateLineSegment3D(Point3D( transverseHalfWidth, yStart, firstZAlongY), Point3D( transverseHalfWidth, yEnd, firstZAlongY))
-            container:AddRebarSet(rebarStyleId, curveY1, Vector3D(0, 0, 1), step, countY)
-            container:AddRebarSet(rebarStyleId, curveY2, Vector3D(0, 0, 1), step, countY)
+            container:AddRebarSet(rebarStyleId, curveY1, Vector3D(0, 0, 1), step, countY, nil, mark)
+            container:AddRebarSet(rebarStyleId, curveY2, Vector3D(0, 0, 1), step, countY, nil, mark)
         end
     end
 end
 
 -- The function creates object reinforcement and is called by Renga.
-function CreateObjectReinforcement(object, styleParameters)
+function CreateObjectReinforcement(object, styleParameters, objectParameters)
     local result = ReinforcementContainer()
 
     -- the example only for rectangular column profile
@@ -101,12 +100,13 @@ function CreateObjectReinforcement(object, styleParameters)
 
     -- longitudinal rebars parameters
     local longitudinalRebarId  = styleParameters.LongitudinalRebars.RebarStyleId
+    local longitudinalMark     = styleParameters.LongitudinalRebars.Mark
     local longitudinalFreeEnd  = styleParameters.LongitudinalRebars.FreeEnd
     local topOverhangEnabled   = styleParameters.LongitudinalRebars.TopOverhangEnabled
-    local topOverhang          = styleParameters.LongitudinalRebars.TopOverhang
 
     -- transverse rebars parameters
     local transverseRebarId   = styleParameters.TransverseRebars.RebarStyleId
+    local transverseMark      = styleParameters.TransverseRebars.Mark
     local transverseFreeEnd   = styleParameters.TransverseRebars.FreeEnd
     local transverseStep      = styleParameters.TransverseRebars.Step
 
@@ -136,7 +136,7 @@ function CreateObjectReinforcement(object, styleParameters)
     local bottomZ = bottomCover
     local topZ    = columnHeight
     if topOverhangEnabled then
-        topZ = topZ + topOverhang
+        topZ = topZ + objectParameters.Overhangs.TopOverhang
     else
         topZ = topZ - topCover
     end
@@ -146,10 +146,10 @@ function CreateObjectReinforcement(object, styleParameters)
     end
 
     -- create longitudinal rebars
-    createLongitudinalRebars(result, longitudinalRebarId,
-                             halfWidth, halfDepth,
-                             longitudinalOffset,
-                             bottomZ, topZ)
+    createLongitudinalRebars(result, longitudinalRebarId, longitudinalMark,
+                            halfWidth, halfDepth,
+                            longitudinalOffset,
+                            bottomZ, topZ)
 
     -- transverse rebars parameters
     local transverseOffset = getTransverseRebarOffset(sideCover, transverseFreeEnd, transverseRebarRadius)
@@ -165,23 +165,26 @@ function CreateObjectReinforcement(object, styleParameters)
     local firstZAlongX = bottomCover + longitudinalFreeEnd + transverseRebarRadius
     local firstZAlongY = bottomCover + longitudinalFreeEnd + transverseRebarRadius * 3
 
-    -- upper bound of the layout (transverse rebars do not go into the overhang)
-    local lastZ = columnHeight - longitudinalFreeEnd - transverseRebarRadius
+    -- Upper bound of the transverse rebar layout.
+    -- With a top overhang: offset from the top face = longitudinal free end.
+    -- Without a top overhang: offset = top clear cover + longitudinal free end.
+    local topOffset = longitudinalFreeEnd
     if not topOverhangEnabled then
-        lastZ = lastZ - topCover
+        topOffset = topOffset + topCover
     end
+    local lastZ = columnHeight - topOffset - transverseRebarRadius
 
     if lastZ <= firstZAlongX or lastZ <= firstZAlongY then
         return result
     end
 
     -- create transverse rebars
-    createTransverseRebars(result, transverseRebarId,
-                           halfWidth, halfDepth,
-                           sideCover,
-                           transverseHalfWidth, transverseHalfDepth,
-                           firstZAlongX, firstZAlongY,
-                           lastZ, transverseStep)
+    createTransverseRebars(result, transverseRebarId, transverseMark,
+                        halfWidth, halfDepth,
+                        sideCover,
+                        transverseHalfWidth, transverseHalfDepth,
+                        firstZAlongX, firstZAlongY,
+                        lastZ, transverseStep)
 
     return result
 end
